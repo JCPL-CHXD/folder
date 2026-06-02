@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maze AI Sandbox</title>
+<style>
+  :root{
+    --cell-size: 20px;
+    --bg: #111;
+    --panel: #141414;
+    --panel2: #181818;
+    --border: #333;
+    --text: #fff;
+    --muted: #b7b7b7;
+    --soft: #1e1e1e;
+    --soft2: #171717;
+    --btn: #202020;
+    --btnHover: #2a2a2a;
+    --line: #444;
+  }
+
+  *{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+    font-family:Arial,sans-serif;
+  }
+
+  body{
+    height:100vh;
+    display:flex;
+    background:var(--bg);
+    color:var(--text);
+    overflow:hidden;
+  }
+
+  #mazeSide{
+    flex:1;
+    background:var(--panel2);
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+  }
+
+  #mazeTopBar{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    padding:10px;
+    border-bottom:1px solid #2a2a2a;
+    flex-wrap:wrap;
+    background:#161616;
+  }
+
+  .topBarGroup{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+
+  .spacer{
+    flex:1;
+  }
+
+  button{
+    background:var(--btn);
+    color:var(--text);
+    border:1px solid var(--line);
+    padding:8px 12px;
+    border-radius:6px;
+    cursor:pointer;
+    transition:background .15s ease, border-color .15s ease, transform .04s ease;
+  }
+
+  button:hover{
+    background:var(--btnHover);
+  }
+
+  button:active{
+    transform:translateY(1px);
+  }
+
+  button.active{
+    background:#2f2f2f;
+    border-color:#666;
+  }
+
+  #mazeViewport{
+    flex:1;
+    overflow:auto;
+    padding:16px;
+  }
+
+  #mazeZoomWrap{
+    width:max-content;
+    height:max-content;
+    transform-origin: top left;
+  }
+
+  #maze{
+    display:grid;
+    gap:1px;
+    background:#222;
+    padding:1px;
+    width:max-content;
+  }
+
+  .cell{
+    width:var(--cell-size);
+    height:var(--cell-size);
+    background:#222;
+  }
+
+  .wall{ background:#000; }
+  .path{ background:#fff; }
+  .start{ background:lime; }
+  .target{ background:red; }
+  .main{ background:gold; }
+  .spawned{ background:#3aa0ff; }
+
+  #panel{
+    width:560px;
+    display:flex;
+    flex-direction:column;
+    border-left:1px solid #333;
+    min-width:340px;
+    background:var(--panel);
+  }
+
+  #panelHeader{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:12px;
+    border-bottom:1px solid var(--border);
+    background:#161616;
+  }
+
+  #panelHeader h2{
+    font-size:16px;
+    letter-spacing:.2px;
+    margin-right:auto;
+  }
+
+  #panelContent{
+    flex:1;
+    min-height:0;
+    overflow:auto;
+  }
+
+  #docs,
+  #editorView{
+    height:100%;
+    overflow:auto;
+    padding:15px;
+  }
+
+  #docs{
+    display:none;
+    border-top:0;
+  }
+
+  #editorView{
+    display:block;
+  }
+
+  #docs h2,
+  #docs h3,
+  #editorView h2,
+  #editorView h3{
+    margin-bottom:10px;
+  }
+
+  #docs p,
+  #docs li{
+    line-height:1.5;
+    color:#cfcfcf;
+  }
+
+  #docs section{
+    margin-bottom:14px;
+    padding:12px;
+    border:1px solid #2f2f2f;
+    border-radius:8px;
+    background:#171717;
+  }
+
+  pre{
+    margin-top:8px;
+    background:#0f0f0f;
+    border:1px solid #2f2f2f;
+    border-radius:6px;
+    padding:10px;
+    overflow:auto;
+    color:#ddd;
+    white-space:pre-wrap;
+  }
+
+  #logsWrap{
+    margin-bottom:14px;
+    border:1px solid #2f2f2f;
+    border-radius:8px;
+    background:#111;
+    overflow:hidden;
+  }
+
+  #logsHeader{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:10px 12px;
+    border-bottom:1px solid #2f2f2f;
+    background:#151515;
+  }
+
+  #logsHeader h3{
+    margin:0;
+    font-size:14px;
+    color:#e8e8e8;
+  }
+
+  #logsHeader .hintSmall{
+    font-size:12px;
+    color:#9c9c9c;
+  }
+
+  #logs{
+    height:170px;
+    overflow:auto;
+    padding:10px;
+    font-family:Consolas, monospace;
+    font-size:12px;
+    line-height:1.45;
+    background:#0d0d0d;
+  }
+
+  .log-entry{
+    display:flex;
+    gap:8px;
+    align-items:flex-start;
+    padding:4px 0;
+    border-bottom:1px dashed rgba(255,255,255,0.05);
+  }
+
+  .log-entry:last-child{
+    border-bottom:none;
+  }
+
+  .log-time{
+    color:#8f8f8f;
+    flex:0 0 auto;
+    min-width:78px;
+  }
+
+  .log-type{
+    flex:0 0 auto;
+    min-width:48px;
+    text-transform:uppercase;
+    font-weight:700;
+    letter-spacing:.4px;
+  }
+  
+  .log-type.info  { color:#a9d6ff; }
+  .log-type.warn  { color:#ffd479; }
+  .log-type.err   { color:#ff9a9a; } 
+  .log-type.debug { color:#c084fc; }
+  .log-type.log   { color:#d8d8d8; }
+
+  .log-msg{
+    color:#e6e6e6;
+    word-break:break-word;
+  }
+
+  #generator{
+    padding:0 0 15px 0;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+
+  #generatorInner{
+    padding:0 15px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+
+  textarea{
+    width:100%;
+    min-height:230px;
+    resize:vertical;
+    background:#1e1e1e;
+    color:#fff;
+    border:1px solid #555;
+    border-radius:6px;
+    padding:10px;
+    font-family:monospace;
+    font-size:13px;
+    line-height:1.45;
+  }
+
+  #generatorEditor{
+    display:block;
+  }
+
+  .row{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+
+  #status{
+    font-size:13px;
+    color:var(--muted);
+    background:var(--soft2);
+    border:1px solid #2e2e2e;
+    border-radius:6px;
+    padding:10px;
+  }
+
+  .hint{
+    font-size:12px;
+    color:#9a9a9a;
+    margin-top:4px;
+    line-height:1.4;
+  }
+
+  code{
+    color:#d6f0ff;
+  }
+</style>
+</head>
+<body>
+
+<div id="mazeSide">
+  <div id="mazeTopBar">
+    <div class="topBarGroup">
+      <label style="color:#cfcfcf;font-size:13px;">Zoom</label>
+      <button id="zoomOutBtn">-</button>
+      <input id="zoomRange" type="range" min="0.4" max="2.5" step="0.1" value="1">
+      <button id="zoomInBtn">+</button>
+    </div>
+    <div class="spacer"></div>
+  </div>
+
+  <div id="mazeViewport">
+    <div id="mazeZoomWrap">
+      <div id="maze"></div>
+    </div>
+  </div>
+</div>
+
+<div id="panel">
+  <div id="panelHeader">
+    <h2>Editor / Documentation</h2>
+    <button id="editorTabBtn" class="active">Editor</button>
+    <button id="docsTabBtn">Documentation</button>
+  </div>
+
+  <div id="panelContent">
+    <div id="docs">
+      <section>
+        <h2>DOCUMENTATIONS</h2>
+        <p>Full JavaScript integration for maze logic and box behavior.</p>
+      </section>
+
+      <section>
+        <h3>Important</h3>
+        <p>
+          Maze width, maze height, and cell size are constant variable names.
+          They are not changable unless you implement your own code.
+        </p>
+        <p class="hint">
+          Change those values only in the generator code using <code>mazeWidth</code>,
+          <code>mazeHeight</code>, and <code>cellSize</code>.
+        </p>
+      </section>
+
+      <section>
+        <h3>World Objects</h3>
+        <pre>mbox  // main box
+sbox  // start/spawn box
+tbox  // target box
+wall  // set a tile to wall
+path  // set a tile to path</pre>
+      </section>
+
+      <section>
+        <h3>Built-In Functions</h3>
+        <pre>// Spawns a box.
+// id: string
+// box: [x, y] or { x: intX, y: intY }
+spawnBox(id, box);
+
+// Gets a box by ID.
+// id: string
+getBox(id);
+
+// Returns true if the cell is a path,
+// false if it is a wall or outside the maze.
+// x, y: integers
+getPath(x, y);
+
+// Returns a random integer between min and max.
+randInt(min, max);
+
+// Alias of randInt(min, max).
+randRange(min, max);
+
+// Rebuilds the maze/grid.
+// w, h: dimensions
+resizeMaze(w, h);
+
+// Changes the visual size of each cell.
+// px: size in pixels
+setCellSize(px);
+
+// Sets the color of a tile.
+// x, y: cell coordinates
+// c: color value
+setCellColor(x, y, c);
+
+// Removes any custom color from a tile.
+// x, y: cell coordinates
+clearCellColor(x, y);
+
+// Writes to the logs.
+// msg: any value
+// type: info | warn | err | debug | log
+log(msg, type = 'info');</pre>
+      </section>
+
+      <section>
+        <h3>Methods / Properties</h3>
+        <pre>box.removeBox()    // permanently remove a box
+box.x, box.y       // get/set position</pre>
+      </section>
+
+      <section>
+        <h3>Events</h3>
+        <pre>onSpawn()
+onTick()</pre>
+      </section>
+    </div>
+
+    <div id="editorView">
+      <div id="logsWrap">
+        <div id="logsHeader">
+          <h3>Logs</h3>
+          <div class="hintSmall">timestamp · type · message</div>
+        </div>
+        <div id="logs"></div>
+      </div>
+
+      <div id="generator">
+        <div id="generatorInner">
+          <h2>MAZE GENERATOR</h2>
+
+          <div id="generatorEditor">
+<textarea autocapitalize="off" autocomplete="off" autocorrect="off" id="generatorCode">// DEFAULT MAZE GENERATOR
+// Width, height, and cell size are NOT set from the UI.
+// They are hardcoded here inside the generator code.
+//
+// Change only these values if you want a different maze size:
+//
+// mazeWidth = 25;
+// mazeHeight = 20;
+// cellSize = 20;
+
+log('Generator script loaded.');
+
+mazeWidth = 25;
+mazeHeight = 20;
+cellSize = 20;
+
+resizeMaze(mazeWidth, mazeHeight);
+setCellSize(cellSize);
+
+// Set start and target
+sbox.x = 1;
+sbox.y = 1;
+
+tbox.x = mazeWidth - 2;
+tbox.y = mazeHeight - 2;
+
+// Fill everything as walls first
+for(let y = 0; y < mazeHeight; y++){
+  for(let x = 0; x < mazeWidth; x++){
+    wall(x, y);
+  }
+}
+
+// Make sure the start and target areas are open
+path(sbox.x, sbox.y);
+path(tbox.x, tbox.y);
+
+// Randomized depth-first / backtracker carving
+function carveMaze(startX, startY){
+  const stack = [[startX, startY]];
+  path(startX, startY);
+
+  while(stack.length > 0){
+    const current = stack[stack.length - 1];
+    const cx = current[0];
+    const cy = current[1];
+
+    const neighbors = [];
+
+    const dirs = [
+      [0, -2],
+      [2, 0],
+      [0, 2],
+      [-2, 0]
+    ];
+
+    for(const d of dirs){
+      const nx = cx + d[0];
+      const ny = cy + d[1];
+
+      if(nx > 0 && ny > 0 && nx < mazeWidth - 1 && ny < mazeHeight - 1){
+        if(isWall(nx, ny)){
+          neighbors.push([nx, ny, d[0], d[1]]);
+        }
+      }
+    }
+
+    if(neighbors.length === 0){
+      stack.pop();
+      continue;
+    }
+
+    const pick = neighbors[randInt(0, neighbors.length - 1)];
+    const nx = pick[0];
+    const ny = pick[1];
+    const dx = pick[2];
+    const dy = pick[3];
+
+    // carve the wall between current and next cell
+    path(cx + dx / 2, cy + dy / 2);
+    path(nx, ny);
+
+    stack.push([nx, ny]);
+  }
+}
+
+carveMaze(1, 1);
+
+// Re-open start and target in case the generator touched them
+path(sbox.x, sbox.y);
+path(tbox.x, tbox.y);
+
+log(`Maze generated: ${mazeWidth}x${mazeHeight}`, 'info');
+</textarea>
+          </div>
+
+          <div class="row">
+            <button id="generateBtn2">GENERATE MAZE</button>
+            <button id="stopGenBtn2">STOP</button>
+          </div>
+
+<textarea autocapitalize="off" autocomplete="off" autocorrect="off" id="scriptArea">// USER SCRIPT
+
+function onSpawn(){
+  // called once when START is pressed
+}
+
+function onTick(){
+  // called every tick
+}
+</textarea>
+
+          <div class="row">
+            <button id="startBtn">START</button>
+            <button id="stopBtn">STOP</button>
+            <button id="resetBtn">RESET</button>
+          </div>
+
+          <div id="status">Ready.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let mazeWidth = 25;
+let mazeHeight = 20;
+let cellSize = 20;
+let mazeData = [];
+let tickLoop = null;
+let zoomValue = 1;
+let currentRuntime = null;
+let suppressRender = false;
+let boxes = {};
+let cellColors = {};
+let activeTab = 'editor';
+
+const maze = document.getElementById('maze');
+const mazeZoomWrap = document.getElementById('mazeZoomWrap');
+const generatorCode = document.getElementById('generatorCode');
+const generateBtn2 = document.getElementById('generateBtn2');
+const stopGenBtn2 = document.getElementById('stopGenBtn2');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const resetBtn = document.getElementById('resetBtn');
+const scriptArea = document.getElementById('scriptArea');
+const statusEl = document.getElementById('status');
+const zoomRange = document.getElementById('zoomRange');
+const zoomInBtn = document.getElementById('zoomInBtn');
+const zoomOutBtn = document.getElementById('zoomOutBtn');
+const editorTabBtn = document.getElementById('editorTabBtn');
+const docsTabBtn = document.getElementById('docsTabBtn');
+const docsView = document.getElementById('docs');
+const editorView = document.getElementById('editorView');
+const logsEl = document.getElementById('logs');
+
+function setStatus(text){
+  statusEl.textContent = text;
+}
+
+function clamp(n, min, max){
+  return Math.max(min, Math.min(max, n));
+}
+
+function pad2(n){
+  return String(n).padStart(2, '0');
+}
+
+function formatTime(date = new Date()){
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}.${String(date.getMilliseconds()).padStart(3, '0')}`;
+}
+
+function scrollLogsToBottom(){
+  logsEl.scrollTop = logsEl.scrollHeight;
+}
+
+function toText(value){
+  if(typeof value === 'string') return value;
+  try{
+    return JSON.stringify(value);
+  }catch(_){
+    return String(value);
+  }
+}
+
+function log(msg, type = 'info'){
+  const level = String(type || 'info').toLowerCase();
+  const safeLevel = (level === 'warn' || level === 'err' || level === 'info' || level === 'debug' || level === 'log')
+    ? level
+    : 'info';
+
+  const time = formatTime();
+  const text = toText(msg);
+
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+
+  const timeEl = document.createElement('span');
+  timeEl.className = 'log-time';
+  timeEl.textContent = time;
+
+  const typeEl = document.createElement('span');
+  typeEl.className = `log-type ${safeLevel}`;
+  typeEl.textContent = safeLevel;
+
+  const msgEl = document.createElement('span');
+  msgEl.className = 'log-msg';
+  msgEl.textContent = text;
+
+  entry.appendChild(timeEl);
+  entry.appendChild(typeEl);
+  entry.appendChild(msgEl);
+
+  logsEl.appendChild(entry);
+  scrollLogsToBottom();
+
+  if(safeLevel === 'warn'){
+    console.warn(msg);
+  }else if(safeLevel === 'err'){
+    console.error(msg);
+  }else if(safeLevel === 'debug'){
+    console.debug(msg);
+  }else{
+    console.log(msg);
+  }
+}
+
+function clearLogs(){
+  logsEl.innerHTML = '';
+}
+
+function setTab(tab){
+  activeTab = tab;
+
+  const isEditor = tab === 'editor';
+  editorView.style.display = isEditor ? 'block' : 'none';
+  docsView.style.display = isEditor ? 'none' : 'block';
+
+  editorTabBtn.classList.toggle('active', isEditor);
+  docsTabBtn.classList.toggle('active', !isEditor);
+
+  log(`Switched to ${isEditor ? 'Editor' : 'Documentation'} view.`, 'debug');
+}
+
+function randInt(min, max){
+  min = Math.floor(Number(min) || 0);
+  max = Math.floor(Number(max) || 0);
+  if(max < min) [min, max] = [max, min];
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function randRange(min, max){
+  return randInt(min, max);
+}
+
+function setCellSize(size){
+  cellSize = clamp(parseInt(size || '20', 10), 4, 80);
+  maze.style.setProperty('--cell-size', cellSize + 'px');
+  renderMaze();
+}
+
+function requestRender(){
+  if(!suppressRender){
+    renderMaze();
+  }
+}
+
+function cellKey(x, y){
+  return x + "," + y;
+}
+
+function createBox(id, x, y){
+  const box = {
+    id,
+    _x: Math.floor(Number(x) || 0),
+    _y: Math.floor(Number(y) || 0),
+    removeBox(){
+      delete boxes[id];
+      requestRender();
+      log(`Box removed: ${id}`, 'warn');
+    }
+  };
+
+  Object.defineProperty(box, 'x', {
+    get(){ return box._x; },
+    set(v){
+      box._x = Math.floor(Number(v) || 0);
+      requestRender();
+    }
+  });
+
+  Object.defineProperty(box, 'y', {
+    get(){ return box._y; },
+    set(v){
+      box._y = Math.floor(Number(v) || 0);
+      requestRender();
+    }
+  });
+
+  boxes[id] = box;
+  return box;
+}
+
+const mbox = createBox('mbox', 1, 1);
+const sbox = createBox('sbox', 1, 1);
+const tbox = createBox('tbox', 23, 18);
+
+function spawnBox(id, box){
+  const base = box || { x: 0, y: 0 };
+  const x = Array.isArray(base) ? base[0] : base.x;
+  const y = Array.isArray(base) ? base[1] : base.y;
+  const created = createBox(id, x || 0, y || 0);
+  log(`Spawned box "${id}" at (${created.x}, ${created.y})`, 'info');
+  return created;
+}
+
+function getBox(id){
+  return boxes[id] || null;
+}
+
+function inBounds(x, y){
+  return x >= 0 && y >= 0 && x < mazeWidth && y < mazeHeight;
+}
+
+function getPath(x, y){
+  x = Math.floor(Number(x));
+  y = Math.floor(Number(y));
+  if(Number.isNaN(x) || Number.isNaN(y)) return false;
+  if(!inBounds(x, y)) return false;
+  return mazeData[y][x] === 0;
+}
+
+function wall(x, y){
+  x = Math.floor(Number(x));
+  y = Math.floor(Number(y));
+  if(!inBounds(x, y)) return;
+  mazeData[y][x] = 1;
+  requestRender();
+}
+
+function path(x, y){
+  x = Math.floor(Number(x));
+  y = Math.floor(Number(y));
+  if(!inBounds(x, y)) return;
+  mazeData[y][x] = 0;
+  requestRender();
+}
+
+function setCellColor(x, y, hex){
+  x = Math.floor(Number(x));
+  y = Math.floor(Number(y));
+  if(!inBounds(x, y)) return;
+  cellColors[cellKey(x, y)] = String(hex);
+  requestRender();
+}
+
+function clearCellColor(x, y){
+  x = Math.floor(Number(x));
+  y = Math.floor(Number(y));
+  delete cellColors[cellKey(x, y)];
+  requestRender();
+}
+
+function isWall(x, y){
+  x = Math.floor(Number(x));
+  y = Math.floor(Number(y));
+  if(!inBounds(x, y)) return true;
+  return mazeData[y][x] === 1;
+}
+
+function resizeMaze(newWidth, newHeight){
+  mazeWidth = clamp(parseInt(newWidth || '5', 10), 5, 200);
+  mazeHeight = clamp(parseInt(newHeight || '5', 10), 5, 200);
+  mazeData = Array.from({ length: mazeHeight }, () => Array(mazeWidth).fill(0));
+  log(`Resized maze to ${mazeWidth} x ${mazeHeight}`, 'debug');
+}
+
+function drawMaze(){
+  maze.innerHTML = '';
+  maze.style.setProperty('--cell-size', cellSize + 'px');
+  maze.style.gridTemplateColumns = `repeat(${mazeWidth}, ${cellSize}px)`;
+
+  for(let y = 0; y < mazeHeight; y++){
+    for(let x = 0; x < mazeWidth; x++){
+      const cell = document.createElement('div');
+
+      const isWallCell = mazeData[y] && mazeData[y][x] === 1;
+      cell.className = 'cell ' + (isWallCell ? 'wall' : 'path');
+
+      const color = cellColors[cellKey(x, y)];
+      if(color){
+        cell.style.background = color;
+      }
+
+      if(x === sbox.x && y === sbox.y) cell.className = 'cell start';
+      if(x === tbox.x && y === tbox.y) cell.className = 'cell target';
+      if(x === mbox.x && y === mbox.y) cell.className = 'cell main';
+
+      const extra = Object.values(boxes).find(
+        b =>
+          b.id !== 'mbox' &&
+          b.id !== 'sbox' &&
+          b.id !== 'tbox' &&
+          b.x === x &&
+          b.y === y
+      );
+
+      if(extra) cell.className = 'cell spawned';
+
+      maze.appendChild(cell);
+    }
+  }
+}
+
+function renderMaze(){
+  drawMaze();
+}
+
+function clearEverything(){
+  cellColors = {};
+
+  for(const id in boxes){
+    if(id !== 'mbox' && id !== 'sbox' && id !== 'tbox'){
+      delete boxes[id];
+    }
+  }
+
+  mbox.x = sbox.x;
+  mbox.y = sbox.y;
+
+  stopTick();
+  renderMaze();
+  setStatus('Everything cleared.');
+  log('Reset completed.', 'warn');
+}
+
+function stopTick(){
+  if(tickLoop){
+    clearInterval(tickLoop);
+  }
+  tickLoop = null;
+  currentRuntime = null;
+}
+
+function runGenerator(){
+  stopTick();
+  suppressRender = true;
+  setStatus('Generating maze...');
+  log('Generating maze...', 'info');
+
+  try{
+    const fn = new Function(
+      'mazeWidth',
+      'mazeHeight',
+      'cellSize',
+      'mbox',
+      'sbox',
+      'tbox',
+      'spawnBox',
+      'getBox',
+      'getPath',
+      'wall',
+      'path',
+      'randInt',
+      'randRange',
+      'setCellColor',
+      'clearCellColor',
+      'log',
+      `
+      let localMazeWidth = mazeWidth;
+      let localMazeHeight = mazeHeight;
+      let localCellSize = cellSize;
+
+      let mazeData = [];
+
+      function clamp(n,min,max){
+        return Math.max(min,Math.min(max,n));
+      }
+
+      function resizeMaze(w,h){
+        localMazeWidth = w;
+        localMazeHeight = h;
+        mazeData = Array.from(
+          {length:h},
+          ()=>Array(w).fill(1)
+        );
+      }
+
+      function inBounds(x,y){
+        return x>=0 &&
+               y>=0 &&
+               x<localMazeWidth &&
+               y<localMazeHeight;
+      }
+
+      function wall(x,y){
+        if(inBounds(x,y)){
+          mazeData[y][x]=1;
+        }
+      }
+
+      function path(x,y){
+        if(inBounds(x,y)){
+          mazeData[y][x]=0;
+        }
+      }
+
+      function isWall(x,y){
+        return !inBounds(x,y)
+          ? true
+          : mazeData[y][x]===1;
+      }
+
+      function randInt(min,max){
+        return Math.floor(
+          Math.random()*(max-min+1)
+        )+min;
+      }
+
+      function randRange(min,max){
+        return randInt(min,max);
+      }
+
+      function setCellSize(size){
+        localCellSize = size;
+      }
+
+      ${generatorCode.value}
+
+      return {
+        mazeWidth: localMazeWidth,
+        mazeHeight: localMazeHeight,
+        cellSize: localCellSize,
+        mazeData
+      };
+      `
+    );
+
+    const result = fn(
+      mazeWidth,
+      mazeHeight,
+      cellSize,
+      mbox,
+      sbox,
+      tbox,
+      spawnBox,
+      getBox,
+      getPath,
+      wall,
+      path,
+      randInt,
+      randRange,
+      setCellColor,
+      clearCellColor,
+      log
+    );
+
+    mazeWidth = clamp(parseInt(result.mazeWidth || mazeWidth, 10), 5, 200);
+    mazeHeight = clamp(parseInt(result.mazeHeight || mazeHeight, 10), 5, 200);
+    cellSize = clamp(parseInt(result.cellSize || cellSize, 10), 4, 80);
+    mazeData = Array.isArray(result.mazeData) ? result.mazeData : mazeData;
+
+    if(mazeData.length !== mazeHeight || (mazeData[0] && mazeData[0].length !== mazeWidth)){
+      mazeData = Array.from({ length: mazeHeight }, () => Array(mazeWidth).fill(0));
+      log('Generator returned mismatched maze data, rebuilt blank maze.', 'warn');
+    }
+
+    sbox.x = clamp(sbox.x, 0, mazeWidth - 1);
+    sbox.y = clamp(sbox.y, 0, mazeHeight - 1);
+    tbox.x = clamp(tbox.x, 0, mazeWidth - 1);
+    tbox.y = clamp(tbox.y, 0, mazeHeight - 1);
+    mbox.x = sbox.x;
+    mbox.y = sbox.y;
+
+    if(mazeData[sbox.y] && mazeData[sbox.y][sbox.x] !== undefined) mazeData[sbox.y][sbox.x] = 0;
+    if(mazeData[tbox.y] && mazeData[tbox.y][tbox.x] !== undefined) mazeData[tbox.y][tbox.x] = 0;
+    if(mazeData[mbox.y] && mazeData[mbox.y][mbox.x] !== undefined) mazeData[mbox.y][mbox.x] = 0;
+
+    document.documentElement.style.setProperty('--cell-size', cellSize + 'px');
+    renderMaze();
+    setStatus(`Maze generated: ${mazeWidth} x ${mazeHeight} | Cell: ${cellSize}px`);
+    log(`Maze ready: ${mazeWidth} x ${mazeHeight}, cell ${cellSize}px`, 'log');
+  }catch(err){
+    console.error(err);
+    setStatus('Generator error: ' + err.message);
+    log(`Generator error: ${err.message}`, 'err');
+  }finally{
+    suppressRender = false;
+  }
+}
+
+function runUserScript(){
+  try{
+    const fn = new Function(
+      'mbox',
+      'sbox',
+      'tbox',
+      'spawnBox',
+      'getBox',
+      'getPath',
+      'wall',
+      'path',
+      'randInt',
+      'randRange',
+      'setCellColor',
+      'clearCellColor',
+      'log',
+      `
+      ${scriptArea.value}
+
+      return {
+        onSpawn: (typeof onSpawn === 'function') ? onSpawn : null,
+        onTick: (typeof onTick === 'function') ? onTick : null
+      };
+      `
+    );
+
+    return fn(
+      mbox,
+      sbox,
+      tbox,
+      spawnBox,
+      getBox,
+      getPath,
+      wall,
+      path,
+      randInt,
+      randRange,
+      setCellColor,
+      clearCellColor,
+      log
+    );
+  }catch(err){
+    console.error(err);
+    setStatus('Script error: ' + err.message);
+    log(`Script error: ${err.message}`, 'err');
+    return null;
+  }
+}
+
+function startTick(){
+  stopTick();
+
+  const runtime = runUserScript();
+  if(!runtime) return;
+
+  currentRuntime = runtime;
+
+  try{
+    if(runtime.onSpawn) runtime.onSpawn();
+    log('onSpawn executed.', 'debug');
+  }catch(err){
+    console.error(err);
+    setStatus('onSpawn error: ' + err.message);
+    log(`onSpawn error: ${err.message}`, 'err');
+    return;
+  }
+
+  renderMaze();
+  setStatus('Started. Running onSpawn and onTick.');
+  log('Tick loop started.', 'info');
+
+  tickLoop = setInterval(() => {
+    try{
+      if(currentRuntime && currentRuntime.onTick) currentRuntime.onTick();
+      renderMaze();
+    }catch(err){
+      console.error(err);
+      setStatus('onTick error: ' + err.message);
+      log(`onTick error: ${err.message}`, 'err');
+      stopTick();
+    }
+  }, 100);
+}
+
+function setZoom(val){
+  zoomValue = clamp(Number(val) || 1, 0.4, 2.5);
+  zoomRange.value = zoomValue;
+  mazeZoomWrap.style.transform = `scale(${zoomValue})`;
+  setStatus(`Zoom: ${Math.round(zoomValue * 100)}%`);
+}
+
+editorTabBtn.addEventListener('click', () => setTab('editor'));
+docsTabBtn.addEventListener('click', () => setTab('docs'));
+
+generateBtn2.addEventListener('click', runGenerator);
+
+stopGenBtn2.addEventListener('click', () => {
+  stopTick();
+  setStatus('Stopped.');
+  log('Stopped.', 'warn');
+});
+
+startBtn.addEventListener('click', () => {
+  if(!mazeData.length) runGenerator();
+  startTick();
+});
+
+stopBtn.addEventListener('click', () => {
+  stopTick();
+  setStatus('Stopped.');
+  log('Stopped.', 'warn');
+});
+
+resetBtn.addEventListener('click', () => {
+  clearEverything();
+});
+
+zoomRange.addEventListener('input', () => setZoom(zoomRange.value));
+zoomInBtn.addEventListener('click', () => setZoom(zoomValue + 0.1));
+zoomOutBtn.addEventListener('click', () => setZoom(zoomValue - 0.1));
+
+generatorCode.addEventListener('keydown', (e) => {
+  if(e.key === 'Tab'){
+    e.preventDefault();
+    const start = e.target.selectionStart;
+    const end = e.target.selectionEnd;
+    const value = e.target.value;
+    e.target.value = value.slice(0, start) + '  ' + value.slice(end);
+    e.target.selectionStart = e.target.selectionEnd = start + 2;
+  }
+});
+
+scriptArea.addEventListener('keydown', (e) => {
+  if(e.key === 'Tab'){
+    e.preventDefault();
+    const start = e.target.selectionStart;
+    const end = e.target.selectionEnd;
+    const value = e.target.value;
+    e.target.value = value.slice(0, start) + '  ' + value.slice(end);
+    e.target.selectionStart = e.target.selectionEnd = start + 2;
+  }
+});
+
+scriptArea.value = `// USER SCRIPT
+
+function onSpawn(){
+  // called once when START is pressed
+}
+
+function onTick(){
+  // called every tick
+}
+`;
+
+setZoom(1);
+setTab('editor');
+clearLogs();
+log('Ready.', 'info');
+runGenerator();
+</script>
+</body>
+</html>
